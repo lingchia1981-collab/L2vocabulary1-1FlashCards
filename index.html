@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title>華語生詞學習閃卡 - 第 2 課同步版</title>
+    <style>
+        :root {
+            --primary-color: #4a90e2;
+            --bg-color: #f5f7fa;
+            --card-width: 380px;
+            --card-height: calc(100vh - 160px); 
+            --sentence-box-bg: #f0f4f8; 
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: "標楷體", "BiauKai", "DFKai-SB", "Kaiti", "SimSun", serif;
+            background-color: var(--bg-color);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            height: 100vh; margin: 0; overflow: hidden; 
+        }
+        .container { perspective: 1000px; width: var(--card-width); max-width: 95vw; }
+        .flashcard {
+            width: 100%; height: var(--card-height); min-height: 500px; 
+            position: relative; transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer; box-shadow: 0 10px 40px rgba(0,0,0,0.12); border-radius: 24px;
+        }
+        .flashcard.flipped { transform: rotateY(180deg); }
+        .card-face {
+            position: absolute; width: 100%; height: 100%; backface-visibility: hidden;
+            display: flex; flex-direction: column; align-items: center;
+            border-radius: 24px; background: white; padding: 20px 15px; text-align: center; overflow: hidden;
+        }
+        .card-front { justify-content: center; color: #333; }
+        .front-main-text { font-size: 80px; line-height: 1; }
+        .audio-icon-front { font-size: 28px; color: var(--primary-color); margin-top: 35px; border: 1px solid var(--primary-color); width: 60px; height: 60px; display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: background 0.2s; }
+        .audio-icon-front:hover { background-color: #f0f7ff; }
+        
+        .card-back { transform: rotateY(180deg); justify-content: flex-start; }
+        .word-main { font-size: 32px; color: var(--primary-color); margin-bottom: 2px; }
+        .pinyin { font-size: 16px; color: #666; margin-bottom: 5px; }
+        .pos { font-size: 11px; color: #fff; background: #e67e22; padding: 2px 10px; border-radius: 10px; display: inline-block; margin-bottom: 5px; font-weight: bold; }
+        .image-display-box { width: 100%; height: 180px; margin: 5px 0; border-radius: 12px; overflow: hidden; background: #fff; display: flex; align-items: center; justify-content: center; border: 1px solid #eee; }
+        .image-display-box img { width: 100%; height: 100%; object-fit: contain; }
+        .english-word { font-size: 17px; font-weight: bold; margin: 3px 0; color: #444; font-family: sans-serif; }
+        .sentence-box { background: var(--sentence-box-bg); padding: 12px; border-radius: 15px; text-align: left; width: 100%; flex-grow: 1; overflow-y: auto; margin-top: 5px; }
+        .sentence-item { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #e0e6ed; }
+        .sentence-cn { font-size: 19px; line-height: 1.3; color: #000; font-weight: bold; }
+        .sentence-en { font-size: 14px; color: #444; margin-bottom: 3px; font-weight: 500; }
+        .sentence-pinyin { font-size: 13px; color: #555; font-style: italic; }
+        
+        .controls { margin-top: 15px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+        button { padding: 10px 18px; font-size: 15px; border-radius: 50px; border: none; background-color: var(--primary-color); color: white; cursor: pointer; font-family: "標楷體"; }
+        #randomBtn { background-color: #27ae60; }
+        .audio-btn { background: none; color: var(--primary-color); border: 1px solid var(--primary-color); padding: 4px 10px; font-size: 11px; margin: 2px 0; border-radius: 8px; cursor: pointer; }
+        .progress { margin-top: 8px; font-size: 13px; color: #777; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="flashcard" id="card">
+            <div class="card-face card-front" onclick="flipCard()">
+                <div class="front-main-text" id="front-text">載入中...</div>
+                <div class="audio-icon-front" onclick="event.stopPropagation(); playCurrentWord()">🔊</div>
+            </div>
+            <div class="card-face card-back" onclick="flipCard()">
+                <div class="word-info-top">
+                    <div class="word-main" id="back-word">詞</div>
+                    <div class="pinyin" id="back-pinyin">pīnyīn</div>
+                    <div class="pos" id="back-pos">POS</div>
+                    <div><button class="audio-btn" id="word-audio-btn">🔊 Speak Word</button></div>
+                </div>
+                <div class="image-display-box"><img id="back-img" src="" alt="背面圖片"></div>
+                <div class="english-word" id="back-en-word">english</div>
+                <div class="sentence-box" id="sentence-container"></div>
+            </div>
+        </div>
+    </div>
+    <div class="controls">
+        <button id="prevBtn" onclick="prevCard()">上一張</button>
+        <button id="randomBtn" onclick="shuffleCards()">Shuffle</button>
+        <button id="nextBtn" onclick="nextCard()">下一張</button>
+    </div>
+    <div class="progress" id="progress">1 / 22</div>
+
+    <script>
+        let vocabulary = [
+            { trad: "這", simp: "这", pinyin: "zhè", pos: "Det", en: "this", img: "這", prompt: "A book on a table", sentences: [{ cn: "這是一本書。", py: "Zhè shì yì běn shū.", en: "This is a book." }] },
+            { trad: "誰", simp: "谁", pinyin: "shéi", pos: "N", en: "who", img: "誰", prompt: "A silhouette of a person", sentences: [{ cn: "他是誰？", py: "Tā shì shéi?", en: "Who is he?" }] },
+            { trad: "接", simp: "", pinyin: "jiē", pos: "V", en: "to pick up", img: "接", prompt: "Waving at a station", sentences: [{ cn: "我去接哥哥。", py: "Wǒ qù jiē gēge.", en: "I am going to pick up my older brother." }] },
+            { trad: "家", simp: "", pinyin: "jiā", pos: "N", en: "home, house", img: "家", prompt: "A cozy house", sentences: [{ cn: "我家很大。", py: "Wǒ jiā hěn dà.", en: "My home is very big." }] },
+            { trad: "家人", simp: "", pinyin: "jiārén", pos: "N", en: "family (members)", img: "家人", prompt: "A happy family hugging", sentences: [{ cn: "我喜歡我的家人。", py: "Wǒ xǐhuān wǒ de jiārén.", en: "I like my family." }] },
+            { trad: "的", simp: "", pinyin: "de", pos: "Ptc", en: "modification marker", img: "的", prompt: "A kind father smiling", sentences: [{ cn: "這是我的爸爸。", py: "Zhè shì wǒ de bàba.", en: "This is my dad." }] },
+            { trad: "先生", simp: "", pinyin: "xiānsheng", pos: "N", en: "Mr. / husband", img: "先生", prompt: "A man smiling professionally", sentences: [{ cn: "我的先生姓程。", py: "Wǒ de xiānsheng xìng Chéng.", en: "My husband's surname is Cheng." }] },
+            { trad: "兒子", simp: "儿子", pinyin: "érzi", pos: "N", en: "son", img: "兒子", prompt: "A young boy playing", sentences: [{ cn: "他有一個兒子。", py: "Tā yǒu yí ge érzi.", en: "He has a son." }] },
+            { trad: "女兒", simp: "女儿", pinyin: "nǚ'ér", pos: "N", en: "daughter", img: "女兒", prompt: "A little girl with flowers", sentences: [{ cn: "我女兒很漂亮。", py: "Wǒ nǚ'ér hěn piàoliang.", en: "My daughter is very beautiful." }] },
+            { trad: "爸爸", simp: "", pinyin: "bàba", pos: "N", en: "dad", img: "爸爸", prompt: "A man drinking coffee", sentences: [{ cn: "爸爸在喝咖啡。", py: "Bàba zài hē kāfēi.", en: "Dad is drinking coffee." }] },
+            { trad: "媽媽", simp: "妈妈", pinyin: "māma", pos: "N", en: "mom", img: "媽媽", prompt: "A woman eating a meal", sentences: [{ cn: "媽媽在吃飯。", py: "Māma zài chīfàn.", en: "Mom is eating." }] },
+            { trad: "姐姐", simp: "", pinyin: "jiějie", pos: "N", en: "older sister", img: "姐姐", prompt: "A girl drinking tea", sentences: [{ cn: "姐姐喜歡喝茶。", py: "Jiějie xǐhuān hēchá.", en: "Older sister likes drinking tea." }] },
+            { trad: "哥哥", simp: "", pinyin: "gēge", pos: "N", en: "older brother", img: "哥哥", prompt: "A boy with books", sentences: [{ cn: "哥哥有三本書。", py: "Gēge yǒu sān běn shū.", en: "Older brother has three books." }] },
+            { trad: "弟弟", simp: "", pinyin: "dìdi", pos: "N", en: "younger brother", img: "弟弟", prompt: "A boy drinking water", sentences: [{ cn: "弟弟在喝水。", py: "Dìdi zài hēshuǐ.", en: "Younger brother is drinking water." }] },
+            { trad: "妹妹", simp: "", pinyin: "mèimei", pos: "N", en: "younger sister", img: "妹妹", prompt: "A little girl reading", sentences: [{ cn: "妹妹在看書。", py: "Mèimei zài kànshū.", en: "Younger sister is reading a book." }] },
+            { trad: "有", simp: "", pinyin: "yǒu", pos: "Vst", en: "to have", img: "有", prompt: "Children playing together", sentences: [{ cn: "我有一個兒子和一個女兒。", py: "Wǒ yǒu yí ge érzi hàn yí ge nǚ'ér.", en: "I have a son and a daughter." }] },
+            { trad: "沒有", simp: "没有", pinyin: "méiyǒu", pos: "Vst", en: "not have", img: "沒有", prompt: "A lone child under a tree", sentences: [{ cn: "我沒有姐姐，也沒有妹妹。", py: "Wǒ méiyǒu jiějie, yě méiyǒu mèimei.", en: "I don't have an older sister or a younger sister." }] },
+            { trad: "張", simp: "张", pinyin: "zhāng", pos: "M", en: "measure word for flat objects", img: "張", prompt: "A hand holding a photo", sentences: [{ cn: "我有一張照片。", py: "Wǒ yǒu yì zhāng zhàopiàn.", en: "I have a photo." }] },
+            { trad: "照片", simp: "", pinyin: "zhàopiàn", pos: "N", en: "photo", img: "照片", prompt: "Showing a photo to someone", sentences: [{ cn: "這是你的照片嗎?", py: "Zhè shì nǐ de zhàopiàn ma?", en: "Is this your photo?" }] },
+            { trad: "房子", simp: "", pinyin: "fángzi", pos: "N", en: "house", img: "房子", prompt: "A house under blue sky", sentences: [{ cn: "你的房子在哪？", py: "Nǐ de fángzi zài nǎ?", en: "Where is your house?" }] },
+            { trad: "漂亮", simp: "", pinyin: "piàoliang", pos: "Vs", en: "pretty", img: "漂亮", prompt: "A charming house with flowers", sentences: [{ cn: "我的房子很漂亮。", py: "Wǒ de fángzi hěn piàoliang.", en: "My house is very beautiful." }] },
+            { trad: "坐", simp: "", pinyin: "zuò", pos: "Vi", en: "to sit", img: "坐", prompt: "An armchair in sunlight", sentences: [{ cn: "請坐，謝謝。", py: "Qǐng zuò, xièxie.", en: "Please sit down, thank you." }] }
+        ];
+
+        let currentIndex = 0;
+        const cardElement = document.getElementById('card');
+
+        function updateCard() {
+            const data = vocabulary[currentIndex];
+            document.getElementById('front-text').innerText = data.trad;
+            
+            let backWordText = data.trad;
+            if (data.simp && data.simp !== data.trad) backWordText += ` (${data.simp})`;
+            document.getElementById('back-word').innerText = backWordText;
+            document.getElementById('back-pinyin').innerText = data.pinyin;
+            document.getElementById('back-pos').innerText = data.pos; 
+            document.getElementById('back-en-word').innerText = data.en;
+            
+            document.getElementById('word-audio-btn').onclick = (e) => { e.stopPropagation(); playSound(data.trad, data.pinyin); };
+            
+            const container = document.getElementById('sentence-container');
+            container.innerHTML = "";
+            data.sentences.forEach(s => {
+                const item = document.createElement('div');
+                item.className = 'sentence-item';
+                item.innerHTML = `
+                    <div class="sentence-content">
+                        <div class="sentence-en">${s.en}</div>
+                        <div class="sentence-cn">${s.cn}</div>
+                        <div class="sentence-pinyin">${s.py}</div>
+                    </div>
+                    <button class="audio-btn" onclick="event.stopPropagation(); playSound('${s.cn}')">🔊 Speak</button>
+                `;
+                container.appendChild(item);
+            });
+            
+            const backImg = document.getElementById('back-img');
+            
+            // 修改處：移除 'img/' 目錄，直接抓取與 HTML 同一層的檔案
+            backImg.src = `${data.img}.jfif`; 
+            
+            // 雙保險：如果 .jfif 載入失敗，會自動嘗試改抓 .jpg
+            backImg.onerror = function() { 
+                if (this.src.endsWith('.jfif') || this.src.includes('.jfif?')) {
+                    this.src = `${data.img}.jpg`;
+                } else {
+                    this.onerror = null; 
+                    this.alt = "Prompt: " + data.prompt; 
+                }
+            };
+
+            document.getElementById('progress').innerText = `${currentIndex + 1} / ${vocabulary.length}`;
+            document.getElementById('prevBtn').disabled = currentIndex === 0;
+            document.getElementById('nextBtn').disabled = currentIndex === vocabulary.length - 1;
+            cardElement.classList.remove('flipped');
+        }
+
+        function playCurrentWord() {
+            const data = vocabulary[currentIndex];
+            playSound(data.trad, data.pinyin);
+        }
+
+        function shuffleCards() {
+            for (let i = vocabulary.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [vocabulary[i], vocabulary[j]] = [vocabulary[j], vocabulary[i]];
+            }
+            currentIndex = 0;
+            updateCard();
+        }
+
+        function flipCard() { cardElement.classList.toggle('flipped'); }
+        function nextCard() { if (currentIndex < vocabulary.length - 1) { currentIndex++; updateCard(); } }
+        function prevCard() { if (currentIndex > 0) { currentIndex--; updateCard(); } }
+        
+        function playSound(text, pinyin) {
+            let speechText = text.replace(/和/g, '漢'); 
+            const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=zh-TW&client=tw-ob&q=${encodeURIComponent(speechText)}`;
+            new Audio(url).play();
+        }
+        
+        updateCard();
+    </script>
+</body>
+</html>
